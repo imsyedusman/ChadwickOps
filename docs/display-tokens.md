@@ -10,6 +10,7 @@ Read-only, individually revocable access to the Workshop board at `/display/work
 - Both boundaries (`not-found.tsx`, `error.tsx`) show "Display unavailable" and reload the page (60s / 30s). A single failed refresh therefore cannot leave an unattended screen blank for good; once the fault clears or the token is fixed it recovers by itself.
 - Optional per-token exact-IP allowlist (off by default) and optional expiry.
 - Responses carry `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+- **Framing (AbleSign Chrome web player):** security headers live only in `next.config.ts`. The exact path `/display/workshop` gets the same CSP as everywhere else except `frame-ancestors https://player.ablesign.tv` (AbleSign's documented web player origin), and no `X-Frame-Options` (it cannot name an origin). Every other route, including `/display/workshop/x` and `/display/workshop2`, keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. If the player still shows a blocked-frame error, open the player's browser console: the message names the ancestor origin being refused (e.g. a nested player frame or a different AbleSign host); add exactly that origin to `DISPLAY_FRAME_ANCESTOR` in `next.config.ts` (space separated) after confirming it with AbleSign.
 - `src/proxy.ts` bypasses session auth for the exact pathname `/display/workshop` only.
 
 ## Deployment

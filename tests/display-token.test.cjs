@@ -336,12 +336,56 @@ test('proxy matcher is unchanged (still protects every non-api page)', () => {
   assert.match(src, /matcher: \["\/\(\(\?!api\|_next\/static\|_next\/image\|favicon\.ico\|login\)\.\*\)"\]/);
 });
 
-test('next.config sets no-store and no-referrer for the display route and hides it from dev request logs', () => {
-  const src = fs.readFileSync('next.config.ts', 'utf8');
-  assert.match(src, /source: '\/display\/workshop'/);
-  assert.match(src, /'Referrer-Policy', value: 'no-referrer'/);
-  assert.match(src, /no-store/);
-  assert.match(src, /incomingRequests/);
+async function loadHeaderRules() {
+  const cfg = compile('next.config.ts', {});
+  return cfg.default.headers();
+}
+const hv = (rule, key) => Array.from(rule.headers).filter(h => h.key === key);
+
+test('framing: ONLY the exact display route may be embedded, and only by https://player.ablesign.tv', async () => {
+  const rules = await loadHeaderRules();
+  assert.equal(rules.length, 2);
+  const [generic, display] = rules;
+  assert.equal(display.source, '/display/workshop');
+  assert.deepEqual(Array.from(hv(display, 'Content-Security-Policy')).map(h => /frame-ancestors ([^;]+);/.exec(h.value)[1]), ['https://player.ablesign.tv']);
+  assert.equal(hv(display, 'X-Frame-Options').length, 0);
+  // generic rule keeps both protections
+  assert.deepEqual(hv(generic, 'X-Frame-Options').map(h => h.value), ['DENY']);
+  assert.match(hv(generic, 'Content-Security-Policy')[0].value, /frame-ancestors 'none';/);
+  // generic rule excludes exactly the display path and nothing else
+  assert.equal(generic.source, '/:path((?!display/workshop$).*)');
+  const re = new RegExp('^/(?!display/workshop$).*$');
+  for (const p of ['/', '/workshop', '/login', '/display', '/display/', '/display/workshop/', '/display/workshop/x', '/display/workshop2', '/admin', '/api/x']) assert.ok(re.test(p), p);
+  assert.ok(!re.test('/display/workshop'));
+});
+
+test('framing: no duplicate header keys within either rule; every header on generic is also on display (except XFO)', async () => {
+  const [generic, display] = await loadHeaderRules();
+  for (const rule of [generic, display]) {
+    const keys = rule.headers.map(h => h.key);
+    assert.equal(new Set(keys).size, keys.length);
+  }
+  const genKeys = generic.headers.map(h => h.key).filter(k => k !== 'X-Frame-Options').sort();
+  const dispKeys = display.headers.map(h => h.key).filter(k => k !== 'Cache-Control').sort();
+  assert.deepEqual(dispKeys, genKeys);
+});
+
+test('framing: display CSP differs from the global CSP ONLY in frame-ancestors; other protections identical', async () => {
+  const [generic, display] = await loadHeaderRules();
+  const strip = r => hv(r, 'Content-Security-Policy')[0].value.replace(/frame-ancestors [^;]+;/, 'frame-ancestors X;');
+  assert.equal(strip(display), strip(generic));
+  assert.match(strip(generic), /default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors X; object-src 'none'; base-uri 'self';/);
+  for (const k of ['X-Content-Type-Options', 'Strict-Transport-Security', 'Permissions-Policy']) {
+    assert.equal(hv(display, k)[0].value, hv(generic, k)[0].value);
+  }
+  assert.equal(hv(generic, 'Referrer-Policy')[0].value, 'strict-origin-when-cross-origin');
+});
+
+test('display route: no-store, no-referrer, hidden from dev request logs', async () => {
+  const [, display] = await loadHeaderRules();
+  assert.equal(hv(display, 'Cache-Control')[0].value, 'no-store, no-cache, must-revalidate');
+  assert.equal(hv(display, 'Referrer-Policy')[0].value, 'no-referrer');
+  assert.match(fs.readFileSync('next.config.ts', 'utf8'), /incomingRequests/);
 });
 
 test('no console logging of tokens anywhere in display code', () => {
