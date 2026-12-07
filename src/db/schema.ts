@@ -501,3 +501,21 @@ export const userRolesRelations = relations(userRoles, ({ one }) => ({
   user: one(users, { fields: [userRoles.userId], references: [users.id] }),
   role: one(roles, { fields: [userRoles.roleId], references: [roles.id] }),
 }));
+
+/**
+ * Revocable, read-only display credentials (e.g. AbleSign signage).
+ * Only a SHA-256 hash of the token is stored; the raw token is shown once at creation.
+ */
+export const displayTokens = pgTable('display_tokens', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+  scope: varchar('scope', { length: 50 }).notNull().default('workshop_wip'),
+  // Optional exact-IP allowlist, comma separated. NULL = disabled (default).
+  allowedIps: text('allowed_ips'),
+  createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  expiresAt: timestamp('expires_at'),
+  revokedAt: timestamp('revoked_at'),
+  lastUsedAt: timestamp('last_used_at'),
+});

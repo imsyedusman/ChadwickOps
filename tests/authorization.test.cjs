@@ -95,6 +95,8 @@ function harness(current, options = {}) {
     '@/lib/workguru': { WorkGuruClient: service }, '@/lib/stages': { StageService: service },
     '@/lib/crypto': { decrypt: () => 'fake', encrypt: () => 'fake' },
     '@/lib/stage-capacity': { getWeeklyCapacityBreakdown: async () => [] },
+    // workshop actions delegate to the shared (server-only, auth-free) query module; run the real one on the same doubles.
+    get '@/lib/workshop-queries'() { return compile('src/lib/workshop-queries.ts', deps); },
     'next/cache': { revalidatePath() {} },
     'next/server': { NextResponse: { json: (body, init) => ({ body, status: init?.status || 200 }) } },
   };

@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Dev-only request logging would print the display token (?token=...); skip that route.
+  logging: {
+    incomingRequests: {
+      ignore: [/^\/display\/workshop/],
+    },
+  },
   async headers() {
     return [
       {
@@ -30,6 +36,14 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; object-src 'none'; base-uri 'self';",
           },
+        ],
+      },
+      {
+        // Token-protected display: never cache, never leak the token via Referer.
+        source: '/display/workshop',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
         ],
       },
     ];

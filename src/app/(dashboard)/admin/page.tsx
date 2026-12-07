@@ -15,7 +15,8 @@ import {
   Clock,
   AlertTriangle,
   Archive,
-  Users
+  Users,
+  Monitor
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,13 @@ export default async function AdminPage() {
           >
             <Users className="h-4 w-4" />
             Manage Users
+          </Link>
+          <Link
+            href="/admin/display-tokens"
+            className="flex items-center gap-2 bg-white dark:bg-slate-900 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-bold text-xs uppercase tracking-widest px-5 py-3 rounded-xl transition-all border border-slate-200 dark:border-slate-700 w-fit"
+          >
+            <Monitor className="h-4 w-4" />
+            Display Tokens
           </Link>
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 rounded-xl shadow-sm">
              <BlurredValue label="Test Financial Value" canUnblur={hasRole(session, 'finance')}>
